@@ -66,6 +66,19 @@ beforeAll(async () => {
 });
 
 describe('usage', () => {
+  it('advances the All time chart at local midnight without a new scan', () => {
+    const today = new Date(2026, 8, 11);
+    const yesterday = new Date(2026, 8, 10);
+    expect(usage(filters({ range: 'all', from: 0, to: yesterday.getTime() })).trendDays).toEqual({
+      from: null,
+      to: localDay(yesterday)
+    });
+    expect(usage(filters({ range: 'all', from: 0, to: today.getTime() })).trendDays).toEqual({
+      from: null,
+      to: localDay(today)
+    });
+  });
+
   it('totals only what is inside the range', () => {
     const result = usage(filters());
     expect(result.totals.total).toBe(15_000_000);

@@ -2,7 +2,7 @@ import { db, readMeta } from './db';
 import { previousRange } from '../range';
 import { costOf, totalOf, type Rate, type Tokens } from '../pricing';
 import type { DayPoint, Filters, SessionRow, Slice, Usage, WindowRow } from '../types';
-import { scanState } from './scan';
+import { localDay, scanState } from './scan';
 import { problems } from './problems';
 import { priceOverrides } from './settings';
 
@@ -275,7 +275,13 @@ export function usage(filters: Filters): Usage {
   const { to, ...rest } = filters;
   const key = JSON.stringify(rest);
   const hit = memo.get(key);
-  if (hit) return { ...hit, windows: windows(), problems: problems() };
+  if (hit)
+    return {
+      ...hit,
+      trendDays: { ...hit.trendDays, to: localDay(new Date(to)) },
+      windows: windows(),
+      problems: problems()
+    };
 
   const fresh = rollup(filters);
   memo.set(key, fresh);
@@ -293,6 +299,10 @@ function rollup(filters: Filters): Usage {
   return {
     generatedAt: Date.now(),
     filters,
+    trendDays: {
+      from: filters.range === 'all' ? null : localDay(new Date(filters.from)),
+      to: localDay(new Date(filters.to))
+    },
     totals: totals(filters, overrides),
     previous: totals(previous, overrides),
     byTool: grouped('tool', filters, overrides),

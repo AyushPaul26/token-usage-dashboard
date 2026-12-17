@@ -51,6 +51,7 @@ export type Filters = {
 export type Usage = {
   generatedAt: number;
   filters: Filters;
+  trendDays: { from: string | null; to: string };
   totals: Slice;
   previous: Slice;
   byTool: Slice[];

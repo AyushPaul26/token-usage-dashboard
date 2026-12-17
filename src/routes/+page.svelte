@@ -389,6 +389,7 @@
       <Trend
         series={trendBy === 'tool' ? usage.series : usage.seriesByModel}
         keys={trendKeys}
+        bounds={usage.trendDays}
         {metric}
       />
     </Panel>

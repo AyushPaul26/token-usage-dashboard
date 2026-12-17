@@ -1,40 +1,60 @@
 <script lang="ts">
   import { tooltip } from '#lib/tooltip.js';
   import { compact, dayLabel, money, moneyCompact } from '#lib/format.js';
-  import type { DayPoint } from '#lib/types.js';
+  import type { DayPoint, Usage } from '#lib/types.js';
 
   let {
     series,
     keys,
-    metric
+    metric,
+    bounds
   }: {
     series: DayPoint[];
     keys: { id: string; label: string; colour: string }[];
     metric: 'tokens' | 'cost';
+    bounds: Usage['trendDays'];
   } = $props();
 
   const amount = (point: DayPoint) => (metric === 'cost' ? (point.cost ?? 0) : point.total);
   const format = (value: number) => (metric === 'cost' ? money(value) : compact(value));
 
+  type Column = { day: string; total: number; parts: Map<string, number> };
+
   const columns = $derived.by(() => {
-    const days = new Map<string, { day: string; total: number; parts: Map<string, number> }>();
+    const days = new Map<string, Column>();
     for (const point of series) {
       const entry = days.get(point.day) ?? { day: point.day, total: 0, parts: new Map() };
       entry.total += amount(point);
       entry.parts.set(point.key, (entry.parts.get(point.key) ?? 0) + amount(point));
       days.set(point.day, entry);
     }
-    return [...days.values()].sort((a, b) => a.day.localeCompare(b.day));
+    const first = [...days.keys()].sort()[0];
+    const from = bounds.from ?? first;
+    if (!from) return [];
+
+    // The server supplies local day keys. Iterate those keys in UTC to avoid DST skips.
+    const start = Date.parse(from);
+    const end = Date.parse(bounds.to);
+    const result: Column[] = [];
+    for (let at = start; at <= end; at += 86_400_000) {
+      const day = new Date(at).toISOString().slice(0, 10);
+      result.push(days.get(day) ?? { day, total: 0, parts: new Map() });
+    }
+    return result;
   });
 
-  const peak = $derived(Math.max(1, ...columns.map((column) => column.total)));
+  const peak = $derived(columns.reduce((max, column) => Math.max(max, column.total), 1));
+  const showYear = $derived(
+    columns[0]?.day.slice(0, 4) !== columns[columns.length - 1]?.day.slice(0, 4)
+  );
+  const dateLabel = (day: string) => dayLabel(day) + (showYear ? ` ${day.slice(0, 4)}` : '');
 
-  const caption = (column: { day: string; total: number; parts: Map<string, number> }) => {
+  const caption = (column: Column) => {
     const parts = keys
       .filter((key) => column.parts.get(key.id))
       .map((key) => `${key.label} ${format(column.parts.get(key.id) ?? 0)}`)
       .join(', ');
-    return `${dayLabel(column.day)} - ${format(column.total)}${parts ? ` (${parts})` : ''}`;
+    return `${dateLabel(column.day)} - ${format(column.total)}${parts ? ` (${parts})` : ''}`;
   };
 
   const tickLabel = (value: number) => (metric === 'cost' ? moneyCompact(value) : compact(value));
@@ -63,8 +83,8 @@
     </div>
   </div>
   <div class="axis">
-    <span>{columns.length ? dayLabel(columns[0].day) : ''}</span>
-    <span>{columns.length ? dayLabel(columns[columns.length - 1].day) : ''}</span>
+    <span>{columns.length ? dateLabel(columns[0].day) : ''}</span>
+    <span>{columns.length ? dateLabel(columns[columns.length - 1].day) : ''}</span>
   </div>
 </div>
 
@@ -106,13 +126,13 @@
     position: relative;
     display: flex;
     align-items: flex-end;
-    gap: 2px;
     height: 100%;
   }
 
   .column {
     flex: 1;
-    min-width: 3px;
+    min-width: 0;
+    justify-content: center;
     height: 100%;
     display: flex;
     align-items: flex-end;
@@ -127,8 +147,7 @@
   .stack {
     display: flex;
     flex-direction: column-reverse;
-    width: 100%;
-    min-height: 2px;
+    width: 90%;
     overflow: hidden;
     border-radius: 3px;
 

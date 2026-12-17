@@ -22,7 +22,7 @@ Cost estimates come from current published API rates.
 The dashboard shows:
 
 - a calendar heatmap of the past year
-- daily totals, stacked by tool or model
+- daily totals, stacked by tool or model, with empty slots for days without usage
 - the split between fresh input, output, cache reads and cache writes
 - which projects, AI providers and models your tokens went to
 - Anthropic and OpenAI 5-hour and 7-day windows
